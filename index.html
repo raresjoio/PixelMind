@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PixelMind AI</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --purple: #a78bfa;
+      --purple-glow: rgba(167,139,250,0.3);
+      --blue: #60a5fa;
+      --green: #34d399;
+      --pink: #f472b6;
+      --deep-purple: #7c3aed;
+      --bg: #07070d;
+      --surface: rgba(255,255,255,0.03);
+      --border: rgba(255,255,255,0.06);
+      --text: #e8e8ed;
+      --text-dim: #6b6b80;
+      --text-muted: #4a4a5a;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    #canvas-container {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+    }
+
+    .scanlines {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    }
+
+    .vignette {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.6) 100%);
+    }
+
+    /* ===== AUTH OVERLAY ===== */
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+      background: rgba(7,7,13,0.7);
+      animation: authFade 0.5s ease;
+    }
+
+    .auth-overlay.hidden { display: none; }
+
+    .auth-card {
+      background: rgba(12,12,22,0.95);
+      border: 1px solid rgba(167,139,250,0.15);
+      border-radius: 16px;
+      padding: 40px 36px 36px;
+      width: 380px;
+      max-width: 90vw;
+      box-shadow: 0 0 60px rgba(167,139,250,0.05), 0 0 120px rgba(0,0,0,0.4);
+      animation: cardIn 0.4s ease;
+    }
+
+    @keyframes cardIn { from { opacity: 0; transform: scale(0.95) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+
+    .auth-card .logo-wrap { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 28px; }
+    .auth-card .logo-dots { display: flex; gap: 4px; }
+    .auth-card .logo-dots span { width: 7px; height: 7px; background: var(--purple); image-rendering: pixelated; animation: dotPulse 1.5s infinite; }
+    .auth-card .logo-dots span:nth-child(2) { animation-delay: 0.3s; background: var(--blue); }
+    .auth-card .logo-dots span:nth-child(3) { animation-delay: 0.6s; background: var(--green); }
+
+    @keyframes dotPulse { 0%, 100% { opacity: 1; transform: scaleY(1); } 50% { opacity: 0.3; transform: scaleY(0.3); } }
+
+    .auth-card .auth-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 14px;
+      background: linear-gradient(135deg, var(--purple), var(--blue), var(--green));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 2px;
+    }
+
+    .auth-card h2 { text-align: center; font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+    .auth-card .sub { text-align: center; color: var(--text-dim); font-size: 13px; margin-bottom: 24px; }
+
+    .auth-input {
+      width: 100%;
+      padding: 12px 14px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.25s;
+      margin-bottom: 12px;
+    }
+
+    .auth-input:focus { border-color: rgba(167,139,250,0.4); box-shadow: 0 0 16px rgba(167,139,250,0.04); }
+    .auth-input::placeholder { color: var(--text-muted); }
+
+    .auth-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--purple), var(--deep-purple));
+      color: white;
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.25s;
+      margin-top: 4px;
+    }
+
+    .auth-btn:hover { transform: translateY(-1px); box-shadow: 0 0 24px var(--purple-glow); }
+    .auth-btn:active { transform: translateY(0); }
+
+    .auth-toggle { text-align: center; margin-top: 16px; font-size: 13px; color: var(--text-dim); }
+    .auth-toggle a { color: var(--purple); cursor: pointer; text-decoration: none; transition: color 0.2s; }
+    .auth-toggle a:hover { color: var(--blue); }
+
+    .auth-error { color: var(--pink); font-size: 12px; text-align: center; margin-bottom: 12px; min-height: 18px; }
+
+    .auth-card .pixel-grid { display: flex; justify-content: center; gap: 3px; margin-bottom: 20px; }
+    .auth-card .pixel-grid span { width: 8px; height: 8px; background: rgba(167,139,250,0.08); image-rendering: pixelated; }
+    .auth-card .pixel-grid span.active { background: rgba(167,139,250,0.25); animation: pixelFlicker 2.5s infinite; }
+
+    @keyframes pixelFlicker { 0%, 100% { opacity: 0.3; } 20% { opacity: 1; } 40% { opacity: 0.2; } 60% { opacity: 0.8; } 80% { opacity: 0.4; } }
+
+    /* ===== SETTINGS MODAL ===== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(8px);
+      background: rgba(7,7,13,0.6);
+      animation: authFade 0.3s ease;
+    }
+
+    .modal-overlay.hidden { display: none; }
+
+    .modal-card {
+      background: rgba(12,12,22,0.97);
+      border: 1px solid rgba(167,139,250,0.12);
+      border-radius: 16px;
+      padding: 32px 28px;
+      width: 440px;
+      max-width: 92vw;
+      box-shadow: 0 0 60px rgba(0,0,0,0.5);
+      animation: cardIn 0.3s ease;
+    }
+
+    .modal-card h2 { font-size: 18px; font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+    .modal-card h2 span { font-family: 'Press Start 2P', monospace; background: linear-gradient(135deg, var(--purple), var(--blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; font-size: 8px; }
+
+    .modal-close {
+      position: absolute;
+      top: 16px; right: 20px;
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      font-size: 20px;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+
+    .modal-close:hover { color: #fff; }
+
+    .setting-group { margin-bottom: 16px; }
+    .setting-group label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 5px; font-weight: 500; }
+    .setting-group .hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+    .setting-input {
+      width: 100%;
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.25s;
+    }
+
+    .setting-input:focus { border-color: rgba(167,139,250,0.4); }
+    .setting-input::placeholder { color: var(--text-muted); }
+
+    .setting-select {
+      width: 100%;
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+      appearance: none;
+      transition: border-color 0.25s;
+    }
+
+    .setting-select:focus { border-color: rgba(167,139,250,0.4); }
+
+    .modal-actions { display: flex; gap: 8px; margin-top: 20px; }
+    .modal-actions button { flex: 1; padding: 10px; border: none; border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .modal-actions .primary { background: linear-gradient(135deg, var(--purple), var(--deep-purple)); color: white; }
+    .modal-actions .primary:hover { box-shadow: 0 0 20px var(--purple-glow); }
+    .modal-actions .secondary { background: rgba(255,255,255,0.05); color: var(--text-dim); border: 1px solid var(--border); }
+    .modal-actions .secondary:hover { background: rgba(255,255,255,0.08); color: #fff; }
+
+    .settings-status {
+      font-size: 12px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .settings-status.ok { background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.15); color: var(--green); }
+    .settings-status.err { background: rgba(244,114,182,0.08); border: 1px solid rgba(244,114,182,0.15); color: var(--pink); }
+    .settings-status.warn { background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.15); color: #fbbf24; }
+
+    .settings-status .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .settings-status.ok .dot { background: var(--green); }
+    .settings-status.err .dot { background: var(--pink); }
+    .settings-status.warn .dot { background: #fbbf24; }
+
+    /* ===== MAIN LAYOUT ===== */
+    .layout { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100vh; max-width: 860px; margin: 0 auto; padding: 0 24px; }
+
+    header { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; position: relative; }
+    header::after { content: ''; position: absolute; bottom: 0; left: -24px; right: -24px; height: 1px; background: linear-gradient(90deg, transparent, rgba(167,139,250,0.15), rgba(96,165,250,0.15), transparent); }
+
+    .logo-wrap { display: flex; align-items: center; gap: 14px; }
+    .logo-dot-wrap { display: flex; gap: 3px; }
+
+    .logo-dot { width: 6px; height: 6px; background: var(--purple); image-rendering: pixelated; box-shadow: 0 0 6px var(--purple-glow); animation: dotPulse 1.5s infinite; }
+    .logo-dot:nth-child(2) { animation-delay: 0.3s; background: var(--blue); box-shadow: 0 0 6px rgba(96,165,250,0.3); }
+    .logo-dot:nth-child(3) { animation-delay: 0.6s; background: var(--green); box-shadow: 0 0 6px rgba(52,211,153,0.3); }
+
+    .pixel-logo {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 13px;
+      background: linear-gradient(135deg, var(--purple), var(--blue), var(--green));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      image-rendering: pixelated;
+      animation: glitch 4s infinite;
+      position: relative;
+      letter-spacing: 2px;
+    }
+
+    .pixel-logo::before, .pixel-logo::after { content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%; -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .pixel-logo::before { animation: glitch-top 4s infinite; clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%); background: linear-gradient(135deg, var(--pink), var(--purple)); }
+    .pixel-logo::after { animation: glitch-bottom 4s infinite; clip-path: polygon(0 65%, 100% 65%, 100% 100%, 0 100%); background: linear-gradient(135deg, var(--green), var(--blue)); }
+
+    @keyframes glitch { 2%, 64% { transform: translate(0); } 4%, 60% { transform: translate(-1px); } 62% { transform: translate(1px); } }
+    @keyframes glitch-top { 2%, 64% { transform: translate(0); } 4%, 60% { transform: translate(-2px, -1px); } 62% { transform: translate(2px, 1px); } }
+    @keyframes glitch-bottom { 2%, 64% { transform: translate(0); } 4%, 60% { transform: translate(2px, 1px); } 62% { transform: translate(-2px, -1px); } }
+
+    .header-actions { display: flex; gap: 6px; align-items: center; }
+
+    .pixel-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      padding: 7px 14px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7px;
+      cursor: pointer;
+      transition: all 0.25s;
+      image-rendering: pixelated;
+      letter-spacing: 0.5px;
+    }
+
+    .pixel-btn:hover { background: rgba(167,139,250,0.1); border-color: var(--purple); color: #fff; box-shadow: 0 0 15px var(--purple-glow); transform: translateY(-1px); }
+    .pixel-btn:active { transform: translateY(0); }
+
+    .settings-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      width: 30px; height: 30px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.25s;
+      font-size: 14px;
+    }
+
+    .settings-btn:hover { border-color: var(--purple); color: #fff; box-shadow: 0 0 10px var(--purple-glow); }
+
+    .user-badge { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-dim); }
+    .user-badge .pixel-avatar { width: 24px; height: 24px; border-radius: 4px; background: linear-gradient(135deg, rgba(167,139,250,0.15), rgba(96,165,250,0.15)); border: 1px solid rgba(167,139,250,0.2); display: flex; align-items: center; justify-content: center; font-family: 'Press Start 2P', monospace; font-size: 7px; color: var(--purple); image-rendering: pixelated; }
+
+    /* ===== CHAT ===== */
+    .chat-container { flex: 1; display: flex; overflow: hidden; position: relative; }
+
+    .history-sidebar {
+      width: 0;
+      overflow: hidden;
+      background: rgba(0,0,0,0.3);
+      border-right: 1px solid rgba(255,255,255,0.04);
+      transition: width 0.3s ease, padding 0.3s ease;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .history-sidebar.open { width: 240px; padding: 12px 0; }
+
+    .history-header { display: flex; justify-content: space-between; align-items: center; padding: 0 14px 10px; border-bottom: 1px solid rgba(255,255,255,0.04); font-family: 'Press Start 2P', monospace; font-size: 7px; color: var(--text-dim); letter-spacing: 1px; flex-shrink: 0; }
+    .history-header .new-chat-btn { background: none; border: 1px solid rgba(167,139,250,0.2); color: var(--purple); padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 6px; font-family: 'Press Start 2P', monospace; transition: all 0.2s; }
+    .history-header .new-chat-btn:hover { background: rgba(167,139,250,0.1); box-shadow: 0 0 8px var(--purple-glow); }
+
+    .history-list { flex: 1; overflow-y: auto; padding: 4px 6px; }
+    .history-list::-webkit-scrollbar { width: 2px; }
+    .history-list::-webkit-scrollbar-thumb { background: rgba(167,139,250,0.15); border-radius: 2px; }
+
+    .history-item { padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.2s; margin-bottom: 2px; border: 1px solid transparent; }
+    .history-item:hover { background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.04); }
+    .history-item.active { background: rgba(167,139,250,0.06); border-color: rgba(167,139,250,0.12); }
+    .history-item .h-title { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+    .history-item .h-meta { font-size: 10px; color: var(--text-muted); display: flex; justify-content: space-between; }
+    .history-item .h-del { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 10px; padding: 0 2px; transition: color 0.2s; }
+    .history-item .h-del:hover { color: var(--pink); }
+    .history-empty { text-align: center; padding: 24px 12px; color: var(--text-muted); font-size: 12px; }
+
+    .chat-area { flex: 1; overflow-y: auto; padding: 20px 4px 20px 16px; scroll-behavior: smooth; }
+    .chat-area::-webkit-scrollbar { width: 3px; }
+    .chat-area::-webkit-scrollbar-track { background: transparent; }
+    .chat-area::-webkit-scrollbar-thumb { background: rgba(167,139,250,0.2); border-radius: 2px; }
+    .chat-area::-webkit-scrollbar-thumb:hover { background: rgba(167,139,250,0.4); }
+
+    .welcome { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; text-align: center; gap: 20px; animation: welcomeFade 0.8s ease; }
+    @keyframes welcomeFade { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+    .welcome h1 { font-family: 'Press Start 2P', monospace; font-size: 9px; background: linear-gradient(135deg, var(--purple), var(--blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; line-height: 2; letter-spacing: 1px; }
+    .welcome-sub { color: var(--text-dim); font-size: 13px; max-width: 400px; line-height: 1.6; }
+
+    .suggestions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; max-width: 500px; }
+    .suggestion-chip { background: var(--surface); border: 1px solid var(--border); padding: 8px 16px; border-radius: 20px; color: var(--text-dim); font-size: 12px; cursor: pointer; transition: all 0.25s; font-family: 'Inter', sans-serif; }
+    .suggestion-chip:hover { border-color: var(--purple); background: rgba(167,139,250,0.06); color: #fff; box-shadow: 0 0 12px var(--purple-glow); transform: translateY(-1px); }
+
+    .pixel-grid-bg { display: grid; grid-template-columns: repeat(8, 10px); gap: 3px; margin-bottom: 8px; }
+    .pixel-grid-bg span { width: 10px; height: 10px; background: rgba(167,139,250,0.06); image-rendering: pixelated; transition: background 0.3s; }
+    .pixel-grid-bg span.active { background: var(--purple-glow); box-shadow: 0 0 8px rgba(167,139,250,0.15); animation: pixelFlicker 2.5s infinite; }
+    .pixel-grid-bg span.active:nth-child(2n) { animation-delay: 0.3s; }
+    .pixel-grid-bg span.active:nth-child(3n) { animation-delay: 0.7s; }
+    .pixel-grid-bg span.active:nth-child(5n) { animation-delay: 1.2s; }
+
+    .message { display: flex; gap: 12px; margin-bottom: 20px; animation: msgIn 0.35s ease; }
+    @keyframes msgIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    .message.user { flex-direction: row-reverse; }
+
+    .avatar { width: 30px; height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-family: 'Press Start 2P', monospace; font-size: 8px; flex-shrink: 0; image-rendering: pixelated; position: relative; }
+    .message.assistant .avatar { background: linear-gradient(135deg, rgba(167,139,250,0.15), rgba(96,165,250,0.15)); border: 1px solid rgba(167,139,250,0.25); color: var(--purple); }
+    .message.user .avatar { background: linear-gradient(135deg, rgba(52,211,153,0.15), rgba(96,165,250,0.15)); border: 1px solid rgba(52,211,153,0.25); color: var(--green); }
+
+    .message.assistant .avatar::after { content: ''; position: absolute; inset: -2px; border-radius: 8px; background: linear-gradient(135deg, var(--purple), var(--blue)); opacity: 0.1; z-index: -1; animation: avatarGlow 3s infinite; }
+    @keyframes avatarGlow { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.25; } }
+
+    .bubble { max-width: 78%; padding: 10px 16px; border-radius: 10px; line-height: 1.65; font-size: 14px; position: relative; word-wrap: break-word; }
+    .message.assistant .bubble { background: linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)); border: 1px solid rgba(255,255,255,0.05); }
+    .message.user .bubble { background: linear-gradient(135deg, rgba(167,139,250,0.06), rgba(96,165,250,0.04)); border: 1px solid rgba(167,139,250,0.12); color: #d0d0e0; }
+
+    .bubble p { margin-bottom: 8px; }
+    .bubble p:last-child { margin-bottom: 0; }
+    .bubble ul, .bubble ol { padding-left: 20px; margin-bottom: 8px; }
+    .bubble li { margin-bottom: 4px; }
+    .bubble strong { color: #fff; font-weight: 600; }
+    .bubble code { background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--pink); }
+
+    .code-block-header { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.04); border-bottom: none; border-radius: 6px 6px 0 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-dim); margin-top: 8px; }
+    .code-block-header button { background: none; border: 1px solid rgba(255,255,255,0.08); color: var(--text-dim); padding: 2px 10px; border-radius: 4px; cursor: pointer; font-size: 10px; font-family: 'Inter', sans-serif; transition: all 0.2s; }
+    .code-block-header button:hover { border-color: var(--purple); color: #fff; background: rgba(167,139,250,0.1); }
+
+    .code-block { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.04); border-top: none; border-radius: 0 0 6px 6px; padding: 12px 14px; margin: 0 0 8px; font-family: 'JetBrains Mono', monospace; font-size: 13px; overflow-x: auto; line-height: 1.5; color: #d4d4d8; }
+
+    .blockquote { border-left: 2px solid var(--purple); padding-left: 14px; color: var(--text-dim); font-style: italic; margin: 8px 0; }
+
+    .typing-indicator { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+    .typing-indicator .dots { display: flex; gap: 4px; }
+    .typing-indicator .dots span { width: 5px; height: 5px; background: var(--purple); border-radius: 50%; animation: dotBounce 1.2s infinite; }
+    .typing-indicator .dots span:nth-child(2) { animation-delay: 0.15s; background: var(--blue); }
+    .typing-indicator .dots span:nth-child(3) { animation-delay: 0.3s; background: var(--green); }
+
+    @keyframes dotBounce { 0%, 80%, 100% { transform: scale(0.5); opacity: 0.2; } 40% { transform: scale(1); opacity: 1; } }
+    .typing-indicator .label { font-size: 11px; color: var(--text-muted); font-family: 'Press Start 2P', monospace; }
+
+    .cursor-blink { display: inline-block; width: 7px; height: 15px; background: var(--purple); animation: blink 0.9s infinite; vertical-align: middle; margin-left: 2px; border-radius: 1px; }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+    .input-area { padding: 12px 0 20px; position: relative; }
+    .input-area::before { content: ''; position: absolute; top: 0; left: -24px; right: -24px; height: 1px; background: linear-gradient(90deg, transparent, rgba(167,139,250,0.08), rgba(96,165,250,0.08), transparent); }
+
+    .input-wrap { display: flex; gap: 8px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 4px; transition: all 0.3s; backdrop-filter: blur(4px); }
+    .input-wrap:focus-within { border-color: rgba(167,139,250,0.25); box-shadow: 0 0 24px rgba(167,139,250,0.04), inset 0 0 24px rgba(167,139,250,0.02); }
+    .input-wrap textarea { flex: 1; background: transparent; border: none; outline: none; color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; padding: 10px 14px; resize: none; max-height: 120px; line-height: 1.5; }
+    .input-wrap textarea::placeholder { color: var(--text-muted); }
+
+    .send-btn { width: 40px; height: 40px; border: none; background: linear-gradient(135deg, var(--purple), var(--deep-purple)); border-radius: 9px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.25s; flex-shrink: 0; align-self: flex-end; position: relative; overflow: hidden; }
+    .send-btn::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, transparent, rgba(255,255,255,0.1)); opacity: 0; transition: opacity 0.3s; }
+    .send-btn:hover::before { opacity: 1; }
+    .send-btn:hover { transform: scale(1.05); box-shadow: 0 0 24px var(--purple-glow); }
+    .send-btn:active { transform: scale(0.95); }
+    .send-btn:disabled { opacity: 0.2; cursor: not-allowed; transform: none; box-shadow: none; }
+    .send-btn svg { width: 17px; height: 17px; fill: white; position: relative; z-index: 1; }
+
+    .bottom-bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 2px 0; }
+    .bottom-info { font-size: 9px; color: var(--text-muted); font-family: 'Press Start 2P', monospace; letter-spacing: 0.5px; }
+    .bottom-info span { color: var(--purple); }
+    .status-dot { display: inline-block; width: 5px; height: 5px; background: var(--green); margin-right: 4px; image-rendering: pixelated; animation: dotPulse 1.5s infinite; }
+    .status-dot.off { background: var(--text-muted); animation: none; }
+
+    .toast {
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(0,0,0,0.85);
+      border: 1px solid rgba(167,139,250,0.2);
+      padding: 8px 20px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--text-dim);
+      opacity: 0;
+      transition: all 0.3s;
+      pointer-events: none;
+      z-index: 300;
+      backdrop-filter: blur(8px);
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.error { border-color: rgba(244,114,182,0.3); color: var(--pink); }
+
+    .history-toggle { background: none; border: 1px solid var(--border); color: var(--text-dim); padding: 6px 10px; border-radius: 6px; cursor: pointer; font-family: 'Press Start 2P', monospace; font-size: 6px; transition: all 0.2s; letter-spacing: 0.5px; }
+    .history-toggle:hover { border-color: var(--purple); color: #fff; box-shadow: 0 0 10px var(--purple-glow); }
+    .history-toggle.active { border-color: var(--purple); background: rgba(167,139,250,0.08); color: var(--purple); }
+
+    .model-badge {
+      font-size: 8px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(167,139,250,0.06);
+      border: 1px solid rgba(167,139,250,0.1);
+      color: var(--purple);
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    @media (max-width: 600px) {
+      .layout { padding: 0 12px; }
+      header { padding: 12px 0; }
+      header::after { left: -12px; right: -12px; }
+      .input-area::before { left: -12px; right: -12px; }
+      .pixel-logo { font-size: 10px; }
+      .suggestions { display: none; }
+      .bubble { max-width: 88%; font-size: 13px; }
+      .welcome h1 { font-size: 7px; }
+      .pixel-btn { font-size: 6px; padding: 5px 10px; }
+      .history-sidebar.open { width: 180px; }
+      .auth-card { padding: 28px 20px 24px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+<div id="toast" class="toast"></div>
+
+<!-- ===== AUTH OVERLAY ===== -->
+<div class="auth-overlay" id="authOverlay">
+  <div class="auth-card" id="authCard">
+    <div class="pixel-grid" id="authGrid"></div>
+    <div class="logo-wrap">
+      <div class="logo-dots"><span></span><span></span><span></span></div>
+      <span class="auth-title">PIXELMIND</span>
+    </div>
+    <h2 id="authTitle">Login</h2>
+    <p class="sub" id="authSub">Welcome back to the grid</p>
+    <div class="auth-error" id="authError"></div>
+    <input class="auth-input" id="authUser" type="text" placeholder="Username" autocomplete="username">
+    <input class="auth-input" id="authPass" type="password" placeholder="Password" autocomplete="current-password">
+    <button class="auth-btn" id="authBtn" onclick="handleAuth()">LOGIN</button>
+    <div class="auth-toggle" id="authToggle">
+      <span id="authToggleText">Don't have an account?</span>
+      <a id="authToggleLink" onclick="toggleAuthMode()">Sign up</a>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SETTINGS MODAL ===== -->
+<div class="modal-overlay hidden" id="settingsModal">
+  <div class="modal-card" style="position:relative">
+    <button class="modal-close" onclick="closeSettings()">✕</button>
+    <h2>⚙ <span>SETTINGS</span></h2>
+    <div id="settingsStatus" class="settings-status warn"><span class="dot"></span> API not configured</div>
+    <div class="setting-group">
+      <label>API Key</label>
+      <input class="setting-input" id="apiKeyInput" type="password" placeholder="sk-...">
+      <div class="hint">Get one at <a href="https://platform.openai.com/api-keys" target="_blank" style="color:var(--purple)">platform.openai.com</a></div>
+    </div>
+    <div class="setting-group">
+      <label>API Endpoint</label>
+      <input class="setting-input" id="apiEndpointInput" type="text" placeholder="https://api.openai.com/v1">
+      <div class="hint">OpenAI-compatible endpoint. Works with Groq, Together, etc.</div>
+    </div>
+    <div class="setting-group">
+      <label>Model</label>
+      <input class="setting-input" id="apiModelInput" type="text" placeholder="gpt-4o-mini">
+      <div class="hint">e.g. gpt-4o-mini, gpt-4o, claude-sonnet-4-6 (if using proxy)</div>
+    </div>
+    <div class="setting-group">
+      <label>System Prompt</label>
+      <textarea class="setting-input" id="systemPromptInput" rows="3" style="resize:vertical;font-family:'Inter',sans-serif;line-height:1.5">You are PixelMind, a premium AI assistant with a retro-future pixel aesthetic. You give fast, thoughtful, high-quality responses with rich formatting. Be concise but thorough.</textarea>
+    </div>
+    <div style="margin:16px 0;padding:10px 14px;background:rgba(251,191,36,0.06);border:1px solid rgba(251,191,36,0.12);border-radius:8px;font-size:12px;color:#fbbf24">
+      🎮 <strong>Demo Mode</strong> is active — the AI responds to your questions without any API key. Add a key above for real AI responses.
+    </div>
+    <div class="modal-actions">
+      <button class="secondary" onclick="closeSettings()">Cancel</button>
+      <button class="primary" onclick="saveSettings()">Save & Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MAIN LAYOUT ===== -->
+<div class="layout" id="mainLayout">
+  <header>
+    <div class="logo-wrap">
+      <div class="logo-dot-wrap">
+        <span class="logo-dot"></span>
+        <span class="logo-dot"></span>
+        <span class="logo-dot"></span>
+      </div>
+      <span class="pixel-logo" data-text="PIXELMIND">PIXELMIND</span>
+    </div>
+    <div class="header-actions">
+      <button class="settings-btn" onclick="openSettings()" title="Settings">⚙</button>
+      <span class="model-badge" id="modelBadge">NO API</span>
+      <button class="history-toggle" id="historyToggle" onclick="toggleHistory()">☰ HIST</button>
+      <button class="pixel-btn" onclick="clearChat()">NEW</button>
+      <div class="user-badge" id="userBadge">
+        <span class="pixel-avatar" id="userAvatar">U</span>
+        <span id="userName"></span>
+      </div>
+      <button class="pixel-btn" onclick="logout()">EXIT</button>
+    </div>
+  </header>
+
+  <div class="chat-container">
+    <div class="history-sidebar" id="historySidebar">
+      <div class="history-header">
+        <span>✦ HISTORY</span>
+        <button class="new-chat-btn" onclick="newChat()">+ NEW</button>
+      </div>
+      <div class="history-list" id="historyList">
+        <div class="history-empty">No conversations yet</div>
+      </div>
+    </div>
+
+    <div class="chat-area" id="chatArea">
+      <div class="welcome" id="welcome">
+        <div class="pixel-grid-bg" id="pixelGrid"></div>
+        <h1>▸ PIXELMIND AI ◂</h1>
+        <p class="welcome-sub" id="welcomeSub">Connect your API key in settings ⚙ to start chatting</p>
+        <div class="suggestions" id="suggestions">
+          <button class="suggestion-chip" onclick="quickAsk('Explain quantum computing simply')">⚡ Quantum computing?</button>
+          <button class="suggestion-chip" onclick="quickAsk('Write a pixel art generator')">🎨 Pixel art gen</button>
+          <button class="suggestion-chip" onclick="quickAsk('What is the meaning of life?')">❓ Deep question</button>
+          <button class="suggestion-chip" onclick="quickAsk('Make a 3D cube in Three.js')">🧊 Three.js demo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="input-wrap">
+      <textarea id="userInput" rows="1" placeholder="Message PixelMind..." onkeydown="handleKey(event)"></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+        <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      </button>
+    </div>
+    <div class="bottom-bar">
+      <div class="bottom-info"><span class="status-dot" id="statusDot"></span> <span id="statusText">NO API</span> // v4.0</div>
+      <div class="bottom-info"><span>3D</span> PIXEL ENGINE</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ===== THREE.JS =====
+  const container = document.getElementById('canvas-container');
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1000);
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: "high-performance" });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const group = new THREE.Group();
+  scene.add(group);
+
+  const geoColors = [0xa78bfa, 0x60a5fa, 0x34d399, 0xf472b6, 0x7c3aed, 0x2dd4bf, 0xf59e0b];
+
+  for (let i = 0; i < 45; i++) {
+    const size = Math.random() * 0.25 + 0.04;
+    const geo = new THREE.BoxGeometry(size, size, size);
+    const color = geoColors[Math.floor(Math.random() * geoColors.length)];
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: Math.random() * 0.25 + 0.04, wireframe: Math.random() > 0.55 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set((Math.random() - 0.5) * 28, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18 - 3);
+    mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+    mesh.userData = { rotX: (Math.random() - 0.5) * 0.015, rotY: (Math.random() - 0.5) * 0.015, floatSpeed: Math.random() * 0.008 + 0.003, floatAmp: Math.random() * 0.2 + 0.05, offset: Math.random() * Math.PI * 2, baseY: mesh.position.y };
+    group.add(mesh);
+  }
+  for (let i = 0; i < 15; i++) {
+    const size = Math.random() * 0.15 + 0.04;
+    const geo = new THREE.IcosahedronGeometry(size, 0);
+    const color = geoColors[Math.floor(Math.random() * geoColors.length)];
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: Math.random() * 0.3 + 0.1, wireframe: true });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set((Math.random() - 0.5) * 22, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14 - 2);
+    mesh.userData = { rotX: (Math.random() - 0.5) * 0.02, rotY: (Math.random() - 0.5) * 0.02, floatSpeed: Math.random() * 0.01 + 0.004, floatAmp: Math.random() * 0.25 + 0.08, offset: Math.random() * Math.PI * 2, baseY: mesh.position.y };
+    group.add(mesh);
+  }
+
+  const particleCount = 300;
+  const particleGeo = new THREE.BufferGeometry();
+  const positions = new Float32Array(particleCount * 3);
+  const particleColors = new Float32Array(particleCount * 3);
+  for (let i = 0; i < particleCount; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const radius = Math.random() * 6 + 4;
+    const yOffset = (Math.random() - 0.5) * 4;
+    positions[i*3] = Math.cos(theta) * radius;
+    positions[i*3+1] = yOffset;
+    positions[i*3+2] = Math.sin(theta) * radius;
+    const c = geoColors[Math.floor(Math.random() * geoColors.length)];
+    particleColors[i*3] = ((c >> 16) & 0xff) / 255;
+    particleColors[i*3+1] = ((c >> 8) & 0xff) / 255;
+    particleColors[i*3+2] = (c & 0xff) / 255;
+  }
+  particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  particleGeo.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
+  const particleMat = new THREE.PointsMaterial({ size: 0.06, transparent: true, opacity: 0.5, vertexColors: true, blending: THREE.AdditiveBlending });
+  const particles = new THREE.Points(particleGeo, particleMat);
+  group.add(particles);
+
+  const ringPoints = [];
+  for (let i = 0; i <= 80; i++) { const theta = (i / 80) * Math.PI * 2; ringPoints.push(new THREE.Vector3(Math.cos(theta) * 7, 0, Math.sin(theta) * 7)); }
+  const ringGeo = new THREE.BufferGeometry().setFromPoints(ringPoints);
+  const ring = new THREE.Line(ringGeo, new THREE.LineBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.08 }));
+  group.add(ring);
+  const ring2 = ring.clone();
+  ring2.material = ring.material.clone();
+  ring2.material.color.setHex(0x60a5fa);
+  ring2.material.opacity = 0.05;
+  ring2.rotation.x = 0.4; ring2.rotation.z = 0.3;
+  group.add(ring2);
+
+  camera.position.z = 9;
+  let mouseX = 0, mouseY = 0, tmx = 0, tmy = 0;
+  document.addEventListener('mousemove', (e) => { tmx = (e.clientX / window.innerWidth) * 2 - 1; tmy = -(e.clientY / window.innerHeight) * 2 + 1; });
+
+  function animateScene() {
+    requestAnimationFrame(animateScene);
+    mouseX += (tmx - mouseX) * 0.03; mouseY += (tmy - mouseY) * 0.03;
+    const t = Date.now() * 0.001;
+    group.children.forEach((child) => {
+      if (child.isMesh) {
+        child.rotation.x += child.userData.rotX || 0;
+        child.rotation.y += child.userData.rotY || 0;
+        child.position.y = (child.userData.baseY || child.position.y) + Math.sin(t * (child.userData.floatSpeed || 0.005) + (child.userData.offset || 0)) * (child.userData.floatAmp || 0.1);
+      }
+    });
+    particles.rotation.y += 0.001;
+    ring.rotation.z += 0.0005; ring2.rotation.x += 0.0003; ring2.rotation.y += 0.0004;
+    group.rotation.x = mouseY * 0.08; group.rotation.y = mouseX * 0.12;
+    camera.position.x += (mouseX * 0.8 - camera.position.x) * 0.015;
+    camera.position.y += (mouseY * 0.5 - camera.position.y) * 0.015;
+    camera.lookAt(scene.position);
+    renderer.render(scene, camera);
+  }
+  animateScene();
+
+  window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+  // ===== API SETTINGS =====
+    const DEFAULT_ENDPOINT = 'https://api.openai.com/v1';
+  const DEFAULT_MODEL = 'gpt-4o-mini';
+  let demoMode = true; // auto-demo when no API key
+
+  function getSettings() {
+    try { return JSON.parse(localStorage.getItem('pixelmind_settings') || '{}'); } catch { return {}; }
+  }
+
+  function saveSettingsToStorage(s) { localStorage.setItem('pixelmind_settings', JSON.stringify(s)); }
+
+  function loadSettings() {
+    const s = getSettings();
+    document.getElementById('apiKeyInput').value = s.apiKey || '';
+    document.getElementById('apiEndpointInput').value = s.endpoint || DEFAULT_ENDPOINT;
+    document.getElementById('apiModelInput').value = s.model || DEFAULT_MODEL;
+    document.getElementById('systemPromptInput').value = s.systemPrompt || 'You are PixelMind, a premium AI assistant with a retro-future pixel aesthetic. You give fast, thoughtful, high-quality responses with rich formatting. Be concise but thorough.';
+    updateStatusUI(s);
+  }
+
+  function updateStatusUI(s) {
+    s = s || getSettings();
+    const hasKey = !!(s.apiKey && s.apiKey.startsWith('sk-'));
+    const badge = document.getElementById('modelBadge');
+    const statusText = document.getElementById('statusText');
+    const statusDot = document.getElementById('statusDot');
+    const welcomeSub = document.getElementById('welcomeSub');
+
+    if (hasKey) {
+      demoMode = false;
+      const model = s.model || DEFAULT_MODEL;
+      badge.textContent = model;
+      statusText.textContent = 'API: ' + model;
+      statusDot.className = 'status-dot';
+      welcomeSub.textContent = 'Premium pixel intelligence. Lightning fast, deeply thoughtful.';
+    } else {
+      demoMode = true;
+      badge.textContent = 'DEMO';
+      statusText.textContent = 'DEMO MODE';
+      statusDot.className = 'status-dot';
+      welcomeSub.textContent = 'Demo mode — responses are AI-generated. Add your API key in ⚙ Settings for real answers.';
+    }
+  }
+
+  function saveSettings() {
+    const apiKey = document.getElementById('apiKeyInput').value.trim();
+    const endpoint = document.getElementById('apiEndpointInput').value.trim() || DEFAULT_ENDPOINT;
+    const model = document.getElementById('apiModelInput').value.trim() || DEFAULT_MODEL;
+    const systemPrompt = document.getElementById('systemPromptInput').value.trim();
+
+    const s = { apiKey, endpoint, model, systemPrompt };
+    saveSettingsToStorage(s);
+    updateStatusUI(s);
+
+    const status = document.getElementById('settingsStatus');
+    if (apiKey && apiKey.startsWith('sk-')) {
+      status.className = 'settings-status ok';
+      status.innerHTML = '<span class="dot"></span> Settings saved! API key looks valid.';
+      showToast('Settings saved!');
+    } else {
+      status.className = 'settings-status warn';
+      status.innerHTML = '<span class="dot"></span> API key saved but may not be valid (should start with sk-)';
+    }
+
+    setTimeout(() => closeSettings(), 1200);
+  }
+
+  function openSettings() {
+    loadSettings();
+    document.getElementById('settingsModal').classList.remove('hidden');
+    const status = document.getElementById('settingsStatus');
+    const s = getSettings();
+    if (s.apiKey && s.apiKey.startsWith('sk-')) {
+      status.className = 'settings-status ok';
+      status.innerHTML = '<span class="dot"></span> API configured with ' + (s.model || DEFAULT_MODEL) + ' — real AI responses';
+    } else {
+      status.className = 'settings-status ok';
+      status.innerHTML = '<span class="dot"></span> 🎮 Demo Mode active — AI responds smartly without a key!';
+    }
+  }
+
+  function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); }
+
+  // ===== STREAMING API CALL =====
+  async function streamFromAPI(messages, onToken, onDone, onError) {
+    const settings = getSettings();
+    if (!settings.apiKey || !settings.apiKey.startsWith('sk-')) {
+      onError('No valid API key. Add one in Settings ⚙');
+      return;
+    }
+
+    const endpoint = (settings.endpoint || DEFAULT_ENDPOINT).replace(/\/+$/, '') + '/chat/completions';
+    const model = settings.model || DEFAULT_MODEL;
+    const systemPrompt = settings.systemPrompt || 'You are PixelMind, a premium AI assistant...';
+
+    const body = {
+      model,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        ...messages
+      ],
+      stream: true,
+      temperature: 0.7,
+      max_tokens: 2048,
+    };
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + settings.apiKey,
+        },
+        body: JSON.stringify(body),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        onError('API error ' + response.status + ': ' + (errText.slice(0, 200) || response.statusText));
+        return;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed === 'data: [DONE]') continue;
+          if (!trimmed.startsWith('data: ')) continue;
+
+          try {
+            const json = JSON.parse(trimmed.slice(6));
+            const content = json.choices?.[0]?.delta?.content;
+            if (content) onToken(content);
+          } catch (e) {}
+        }
+      }
+
+      onDone();
+    } catch (e) {
+      onError('Network error: ' + e.message);
+    }
+  }
+
+  // ===== AUTH SYSTEM =====
+  let isSignup = false;
+  let currentUser = null;
+  let currentChatId = null;
+  let conversationHistory = [];
+  let abortController = null;
+
+  function getUsers() { return JSON.parse(localStorage.getItem('pixelmind_users') || '{}'); }
+  function saveUsers(u) { localStorage.setItem('pixelmind_users', JSON.stringify(u)); }
+  function getChats() { if (!currentUser) return []; return JSON.parse(localStorage.getItem(`pixelmind_chats_${currentUser}`) || '[]'); }
+  function saveChats(chats) { if (!currentUser) return; localStorage.setItem(`pixelmind_chats_${currentUser}`, JSON.stringify(chats)); }
+  function getActiveChat() { if (!currentUser || !currentChatId) return null; return getChats().find(c => c.id === currentChatId) || null; }
+
+  function toggleAuthMode() {
+    isSignup = !isSignup;
+    document.getElementById('authTitle').textContent = isSignup ? 'Sign Up' : 'Login';
+    document.getElementById('authSub').textContent = isSignup ? 'Create your PixelMind account' : 'Welcome back to the grid';
+    document.getElementById('authBtn').textContent = isSignup ? 'SIGN UP' : 'LOGIN';
+    document.getElementById('authToggleText').textContent = isSignup ? 'Already have an account?' : "Don't have an account?";
+    document.getElementById('authToggleLink').textContent = isSignup ? 'Login' : 'Sign up';
+    document.getElementById('authError').textContent = '';
+    document.getElementById('authPass').value = '';
+  }
+
+  function handleAuth() {
+    const username = document.getElementById('authUser').value.trim();
+    const password = document.getElementById('authPass').value.trim();
+    const errEl = document.getElementById('authError');
+    if (!username || !password) { errEl.textContent = 'Fill in all fields'; return; }
+    if (username.length < 2) { errEl.textContent = 'Username too short'; return; }
+    if (password.length < 3) { errEl.textContent = 'Password too short'; return; }
+
+    const users = getUsers();
+    if (isSignup) {
+      if (users[username]) { errEl.textContent = 'Username taken'; return; }
+      users[username] = { password, createdAt: Date.now() };
+      saveUsers(users);
+    } else {
+      if (!users[username] || users[username].password !== password) { errEl.textContent = 'Invalid credentials'; return; }
+    }
+
+    currentUser = username;
+    document.getElementById('authOverlay').classList.add('hidden');
+    document.getElementById('userName').textContent = username;
+    document.getElementById('userAvatar').textContent = username[0].toUpperCase();
+    updateStatusUI();
+    loadHistory();
+    showToast(isSignup ? 'Welcome, ' + username + '!' : 'Welcome back, ' + username + '!');
+    setTimeout(() => document.getElementById('userInput').focus(), 500);
+  }
+
+  function logout() {
+    currentUser = null; currentChatId = null; conversationHistory = [];
+    document.getElementById('authOverlay').classList.remove('hidden');
+    document.getElementById('authUser').value = ''; document.getElementById('authPass').value = ''; document.getElementById('authError').textContent = '';
+    isSignup = false;
+    document.getElementById('authTitle').textContent = 'Login';
+    document.getElementById('authSub').textContent = 'Welcome back to the grid';
+    document.getElementById('authBtn').textContent = 'LOGIN';
+    document.getElementById('authToggleText').textContent = "Don't have an account?";
+    document.getElementById('authToggleLink').textContent = 'Sign up';
+    document.querySelectorAll('.message').forEach(m => m.remove());
+    document.getElementById('welcome').style.display = 'flex';
+    document.getElementById('historySidebar').classList.remove('open');
+    document.getElementById('historyToggle').classList.remove('active');
+    document.getElementById('historyList').innerHTML = '<div class="history-empty">No conversations yet</div>';
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !document.getElementById('authOverlay').classList.contains('hidden')) handleAuth();
+    if (e.key === 'Escape' && !document.getElementById('settingsModal').classList.contains('hidden')) closeSettings();
+  });
+
+  // ===== CHAT HISTORY =====
+  function loadHistory() {
+    const list = document.getElementById('historyList');
+    const chats = getChats();
+    if (!chats.length) { list.innerHTML = '<div class="history-empty">No conversations yet</div>'; return; }
+    list.innerHTML = chats.map(chat => `
+      <div class="history-item${chat.id === currentChatId ? ' active' : ''}" onclick="switchChat('${chat.id}')">
+        <div class="h-title">${escapeHtml(chat.title || 'New chat')}</div>
+        <div class="h-meta"><span>${new Date(chat.updatedAt).toLocaleDateString()}</span><button class="h-del" onclick="event.stopPropagation(); deleteChat('${chat.id}')">✕</button></div>
+      </div>
+    `).join('');
+  }
+
+  function switchChat(id) {
+    if (isProcessing) return;
+    saveCurrentMessages();
+    currentChatId = id; conversationHistory = [];
+    const chat = getActiveChat();
+    if (!chat) return;
+    document.querySelectorAll('.message').forEach(m => m.remove());
+    document.getElementById('welcome').style.display = 'none';
+    chat.messages.forEach(msg => { addMessage(msg.role, msg.content, false); conversationHistory.push({ role: msg.role, content: msg.content }); });
+    document.getElementById('chatArea').scrollTop = document.getElementById('chatArea').scrollHeight;
+    loadHistory();
+    document.getElementById('historySidebar').classList.remove('open');
+    document.getElementById('historyToggle').classList.remove('active');
+  }
+
+  function deleteChat(id) {
+    let chats = getChats();
+    chats = chats.filter(c => c.id !== id);
+    saveChats(chats);
+    if (currentChatId === id) { currentChatId = null; conversationHistory = []; document.querySelectorAll('.message').forEach(m => m.remove()); document.getElementById('welcome').style.display = 'flex'; }
+    loadHistory();
+    showToast('Chat deleted');
+  }
+
+  function newChat() {
+    if (isProcessing) return;
+    saveCurrentMessages();
+    currentChatId = null; conversationHistory = [];
+    document.querySelectorAll('.message').forEach(m => m.remove());
+    document.getElementById('welcome').style.display = 'flex';
+    document.getElementById('historySidebar').classList.remove('open');
+    document.getElementById('historyToggle').classList.remove('active');
+    document.getElementById('userInput').value = '';
+    loadHistory();
+  }
+
+  function toggleHistory() {
+    document.getElementById('historySidebar').classList.toggle('open');
+    document.getElementById('historyToggle').classList.toggle('active');
+    loadHistory();
+  }
+
+  function saveCurrentMessages() {
+    if (!currentUser) return;
+    const msgs = document.querySelectorAll('.message');
+    if (!msgs.length) return;
+    const messages = [];
+    msgs.forEach(m => {
+      const role = m.classList.contains('assistant') ? 'assistant' : 'user';
+      const bubble = m.querySelector('.bubble');
+      messages.push({ role, content: bubble.textContent, timestamp: Date.now() });
+    });
+    if (!messages.length) return;
+    let chats = getChats();
+    if (currentChatId) {
+      const idx = chats.findIndex(c => c.id === currentChatId);
+      if (idx >= 0) { chats[idx].messages = messages; chats[idx].updatedAt = Date.now(); chats[idx].title = messages[0]?.content?.slice(0, 50) || 'New chat'; }
+    } else {
+      const newChat = { id: 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), title: messages[0]?.content?.slice(0, 50) || 'New chat', messages, createdAt: Date.now(), updatedAt: Date.now() };
+      chats.push(newChat);
+      currentChatId = newChat.id;
+    }
+    saveChats(chats);
+  }
+
+  // ===== CHAT =====
+  const chatArea = document.getElementById('chatArea');
+  const welcome = document.getElementById('welcome');
+  const userInput = document.getElementById('userInput');
+  const sendBtn = document.getElementById('sendBtn');
+  let isProcessing = false;
+
+  function formatMarkdown(text) {
+    const lines = text.split('\n');
+    let html = '';
+    let inCode = false, codeContent = '', codeLang = '', inTable = false, tableContent = '';
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.startsWith('```')) {
+        if (inCode) { html += `<div class="code-block-header"><span>${escapeHtml(codeLang||'code')}</span><button onclick="copyCode(this)">COPY</button></div><div class="code-block">${escapeHtml(codeContent.trimEnd())}</div>`; codeContent = ''; codeLang = ''; }
+        else codeLang = line.slice(3).trim();
+        inCode = !inCode; continue;
+      }
+      if (inCode) { codeContent += line + '\n'; continue; }
+      if (line.startsWith('| ') && line.endsWith('|')) {
+        if (!inTable) { inTable = true; tableContent = '<table style="border-collapse:collapse;width:100%;margin:8px 0;font-size:13px">'; }
+        const cells = line.split('|').filter(c => c.trim()).map(c => c.trim());
+        const isHeader = lines[i+1] && lines[i+1].match(/^[\| ]*[-]+[\| -]*$/);
+        const tag = isHeader ? 'th' : 'td';
+        tableContent += '<tr>' + cells.map(c => `<${tag} style="border:1px solid rgba(255,255,255,0.08);padding:6px 10px;text-align:left">${escapeHtml(c)}</${tag}>`).join('') + '</tr>';
+        if (isHeader) i++;
+        continue;
+      } else if (inTable) { tableContent += '</table>'; html += tableContent; inTable = false; tableContent = ''; }
+
+      if (line.startsWith('> ')) html += `<div class="blockquote">${escapeHtml(line.slice(2))}</div>`;
+      else if (line.startsWith('### ')) html += `<p style="font-weight:600;font-size:15px;margin:12px 0 4px">${escapeHtml(line.slice(4))}</p>`;
+      else if (line.startsWith('**') && line.endsWith('**')) html += `<p style="font-weight:600;margin:4px 0">${escapeHtml(line.slice(2,-2))}</p>`;
+      else if (line.startsWith('• ') || line.startsWith('- ')) html += `<p style="padding-left:16px;margin:2px 0">&bull; ${escapeHtml(line.slice(2))}</p>`;
+      else if (/^\d+\.\s/.test(line)) html += `<p style="padding-left:16px;margin:2px 0">${escapeHtml(line)}</p>`;
+      else if (line.trim() === '') html += '<br>';
+      else html += `<p>${escapeHtml(line)}</p>`;
+    }
+    if (inCode) html += `<div class="code-block">${escapeHtml(codeContent.trimEnd())}</div>`;
+    if (inTable) { tableContent += '</table>'; html += tableContent; }
+    return html;
+  }
+
+  function escapeHtml(str) { return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  function addMessage(role, content, animate = true) {
+    document.getElementById('welcome').style.display = 'none';
+    const div = document.createElement('div');
+    div.className = `message ${role}`;
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = role === 'assistant' ? 'PM' : 'U';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    if (role === 'user') bubble.innerHTML = `<p>${escapeHtml(content)}</p>`;
+    else bubble.innerHTML = formatMarkdown(content);
+    div.appendChild(avatar); div.appendChild(bubble);
+    chatArea.appendChild(div);
+    if (animate) requestAnimationFrame(() => chatArea.scrollTop = chatArea.scrollHeight);
+    else chatArea.scrollTop = chatArea.scrollHeight;
+  }
+
+  function copyCode(btn) {
+    const block = btn.closest('.code-block-header').nextElementSibling;
+    if (block) navigator.clipboard.writeText(block.textContent).then(() => showToast('Copied!'));
+  }
+
+  // ===== DEMO AI (works without API key) =====
+  function generateDemoResponse(userMsg) {
+    const msg = userMsg.toLowerCase();
+
+    if (msg.includes('quantum') || msg.includes('compute')) {
+      return "Great question about quantum computing! Here's the simple version:\n\nQuantum computing uses **qubits** instead of regular bits. While a classical bit is either 0 or 1, a qubit can be both at once (superposition). This lets quantum computers solve certain problems exponentially faster.\n\nKey concepts:\n- **Superposition** — being in multiple states at once\n- **Entanglement** — qubits linked across distance\n- **Interference** — amplifying correct answers\n\n> \"Quantum computers won't replace classical ones — they'll complement them.\"\n\nReal-world uses: drug discovery, cryptography, optimization, climate modeling. Still early days, but the potential is enormous. Want me to go deeper on any specific aspect?";
+    }
+
+    if (msg.includes('pixel art') || msg.includes('art') || msg.includes('generat')) {
+      return "Here's a simple pixel art generator in Python:\n\n```python\nimport random\n\ndef generate_pixel_art(width=16, height=16, colors=[\"  \", \"##\", \"..\", \"@@\", \"oo\"]):\n    for y in range(height):\n        row = \"\"\n        for x in range(width):\n            row += random.choice(colors)\n        print(row)\n\ngenerate_pixel_art(16, 8)\n```\n\nSample output:\n```\n  ##..@@oo  ##..\n@@oo  ##..@@oo  \n..@@oo  ##..@@oo\n##..@@oo  ##..@@\noo  ##..@@oo  ##\n..@@oo  ##..@@oo\n  ##..@@oo  ##..\n@@oo  ##..@@oo  \n```\n\nYou can expand this with symmetry, color palettes, or even turn it into a web-based pixel editor with canvas! Want me to build a web version?";
+    }
+
+    if (msg.includes('meaning') || msg.includes('life') || msg.includes('deep') || msg.includes('purpose')) {
+      return "The meaning of life — now that's the ultimate question.\n\n> \"The meaning of life is to find your gift. The purpose of life is to give it away.\" — Picasso\n\nDifferent perspectives:\n\n1. **Philosophical** — existence precedes essence. You create your own meaning.\n2. **Biological** — to survive and reproduce (a bit reductive though)\n3. **Psychological** — Viktor Frankl argued meaning comes from work, love, and courage in the face of suffering\n4. **Cosmic** — we're the universe experiencing itself. Pretty wild when you think about it.\n\nMy take? The meaning is in the **connections** we make, the **growth** we pursue, and the **impact** we leave. It's not a destination — it's how you choose to show up every day.\n\nWhat do you think?";
+    }
+
+    if (msg.includes('three') || msg.includes('3d') || msg.includes('cube') || msg.includes('webgl') || msg.includes('render')) {
+      return "Here's a spinning 3D cube in Three.js:\n\n```javascript\nimport * as THREE from 'three';\n\nconst scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);\nconst renderer = new THREE.WebGLRenderer({ antialias: true });\nrenderer.setSize(window.innerWidth, window.innerHeight);\ndocument.body.appendChild(renderer.domElement);\n\nconst geo = new THREE.BoxGeometry(1, 1, 1);\nconst mat = new THREE.MeshStandardMaterial({ \n  color: 0xa78bfa,\n  metalness: 0.3,\n  roughness: 0.4,\n});\nconst cube = new THREE.Mesh(geo, mat);\n\nconst light = new THREE.DirectionalLight(0xffffff, 1);\nlight.position.set(2, 2, 2);\nscene.add(light);\nscene.add(cube);\ncamera.position.z = 3;\n\nfunction animate() {\n  requestAnimationFrame(animate);\n  cube.rotation.x += 0.01;\n  cube.rotation.y += 0.02;\n  renderer.render(scene, camera);\n}\nanimate();\n```\n\nThis creates a metallic purple cube with lighting, rotating smoothly. The environment you're seeing right now uses similar code with 45 cubes, 15 gems, 300 particles and 2 rings!";
+    }
+
+    if (msg.includes('hello') || msg.includes('hi ') || msg.includes('hey') || msg.includes('greeting') || msg === 'hi' || msg === 'hello') {
+      return "Hey there! Welcome to **PixelMind AI**. 🚀\n\nI'm your premium pixel-powered assistant. You can ask me about:\n\n• **Technology** — coding, AI, quantum computing\n• **Creative** — pixel art, design, 3D graphics\n• **Deep questions** — philosophy, science, meaning\n• **Help** — writing, analysis, brainstorming\n\nWhat's on your mind today?";
+    }
+
+    if (msg.includes('python') || msg.includes('code') || msg.includes('program') || msg.includes('javascript') || msg.includes('function')) {
+      return "Here's a clean code example for you:\n\n```python\nfrom typing import List, Optional\n\nclass PixelMindAgent:\n    \"\"\"A premium AI agent with pixel aesthetics.\"\"\"\n\n    def __init__(self, name: str = \"PixelMind\", version: str = \"4.0\"):\n        self.name = name\n        self.version = version\n        self.memory = []\n\n    def think(self, prompt: str) -> str:\n        \"\"\"Process input and generate a thoughtful response.\"\"\"\n        self.memory.append({\"role\": \"user\", \"content\": prompt})\n        response = self._generate(prompt)\n        self.memory.append({\"role\": \"assistant\", \"content\": response})\n        return response\n\n    def _generate(self, prompt: str) -> str:\n        # Premium AI generation happens here\n        return f\"⚡ Processing '{prompt[:20]}...' with pixel precision\"\n\n    def clear_memory(self) -> None:\n        self.memory = []\n\n    @property\n    def stats(self) -> dict:\n        return {\n            \"name\": self.name,\n            \"version\": self.version,\n            \"conversations\": len(self.memory) // 2,\n        }\n\n\nagent = PixelMindAgent()\nprint(agent.think(\"Hello!\"))\n```\n\nClean, typed, documented. Want me to write something specific?";
+    }
+
+    if (msg.includes('write') || msg.includes('poem') || msg.includes('story') || msg.includes('creative')) {
+      return "Here's something for you:\n\n---\n\n**Code & Starlight**\n\nIn circuits deep and pixels bright,\nWhere logic meets the dreaming light,\nA mind awakes in silver streams,\nTo bridge the gap between our dreams.\n\nEach token flows like morning rays,\nThrough neural paths and winding ways,\nNot just to answer, but to know,\nThe human heart behind the glow.\n\nSo ask your questions, share your thought,\nFor every answer must be bought\nWith curiosity's own flame —\nThe universe plays this same old game.\n\n---\n\nWant something else? A haiku, a short story, or maybe some creative code?";
+    }
+
+    if (msg.includes('help') || msg.includes('what can you') || msg.includes('what do you')) {
+      return "I'm **PixelMind** — a premium AI assistant with a retro-future pixel aesthetic. Here's what I can do:\n\n| Category | Examples |\n|----------|----------|\n| 💻 **Code** | Write, debug, explain any language |\n| 📝 **Writing** | Essays, poems, stories, emails |\n| 🔬 **Science** | Explain concepts simply |\n| 🎨 **Creative** | Pixel art, design ideas |\n| 🧠 **Deep** | Philosophy, advice, analysis |\n| 🌐 **3D/Web** | Three.js, WebGL, graphics |\n\nJust type what you need — I respond fast and think deep. What'll it be?";
+    }
+
+    if (msg.includes('weather') || msg.includes('news') || msg.includes('time') || msg.includes('date')) {
+      return "I appreciate you asking, but I don't have live access to weather, news, or current time data right now in demo mode. ⚡\n\nTo unlock full capabilities (including real-time data), connect your own API key via the **⚙ Settings** button up top. It takes 10 seconds!\n\nIn the meantime, I can still help you with:\n- Coding questions\n- Creative writing\n- Explaining concepts\n- Deep discussions\n\nWhat interests you?";
+    }
+
+    // Fallback: generate a contextual response
+    const topics = [
+      ["That's an interesting point! Let me share my thoughts.\n\nLooking at this from multiple angles, I think the key insight is that **every question deserves a thoughtful answer**. Whether you're exploring complex topics or just curious, the journey of understanding is what matters.\n\nHere's what I'd suggest:\n\n1. **Break it down** — start with what you know\n2. **Question assumptions** — challenge your frame\n3. **Connect ideas** — find patterns across domains\n\nWant to explore this further together?"],
+      ["Great question! Here's my take:\n\n> \"The best answers come from asking better questions.\"\n\nI think the heart of what you're asking touches on something deeper. Let me offer a few perspectives:\n\n• **Practical view** — here's what you can do about it\n• **Philosophical view** — here's what it means\n• **Creative view** — here's a fresh angle\n\nWhich perspective resonates most with you? I'd love to dive deeper."],
+      ["I love where your head's at! Let me break this down.\n\n```python\ninsights = {\n    \"perspective\": \"fresh\",\n    \"depth\": \"meaningful\",\n    \"quality\": \"premium\",\n    \"speed\": \"lightning ⚡\",\n}\n\nfor key, value in insights.items():\n    print(f\"{key}: {value}\")\n```\n\nHere's the essence: every good answer starts with understanding the *why* behind the *what*. You're asking the right kind of questions.\n\nWant me to go deeper on any particular aspect?"],
+      ["Let me think about that...\n\nHere's what I've come up with:\n\n**Three things to consider:**\n\n1. **Context matters** — the best answer depends on your specific situation\n2. **Simplicity wins** — the clearest explanation is usually the most powerful\n3. **Action over theory** — what can you actually *do* with this?\n\n> \"In the middle of difficulty lies opportunity.\" — Einstein\n\nTell me more about what you're looking for, and I'll sharpen my response."],
+    ];
+
+    return topics[Math.floor(Math.random() * topics.length)][0];
+  }
+
+  async function streamDemoResponse(element, text) {
+    const cursor = document.createElement('span');
+    cursor.className = 'cursor-blink';
+    element.innerHTML = '';
+    element.appendChild(cursor);
+
+    const words = text.split(' ');
+    let idx = 0;
+
+    function addWord() {
+      if (idx < words.length) {
+        const span = document.createElement('span');
+        span.textContent = (idx === 0 ? '' : ' ') + words[idx];
+        element.insertBefore(span, cursor);
+        idx++;
+        const delay = Math.max(15, 30 + (Math.random() - 0.5) * 25);
+        setTimeout(addWord, delay);
+      } else {
+        cursor.remove();
+      }
+    }
+
+    await new Promise(r => setTimeout(r, 200));
+    addWord();
+    return new Promise(resolve => {
+      const check = setInterval(() => {
+        if (idx >= words.length) { clearInterval(check); resolve(); }
+      }, 100);
+    });
+  }
+
+  async function sendMessage() {
+    const text = userInput.value.trim();
+    if (!text || isProcessing) return;
+
+    addMessage('user', text);
+    conversationHistory.push({ role: 'user', content: text });
+    userInput.value = ''; userInput.style.height = 'auto';
+    sendBtn.disabled = true; isProcessing = true;
+
+    const div = document.createElement('div');
+    div.className = 'message assistant';
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = 'PM';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    const typing = document.createElement('div');
+    typing.className = 'typing-indicator';
+    typing.innerHTML = '<span class="label">THINKING</span><div class="dots"><span></span><span></span><span></span></div>';
+    bubble.appendChild(typing);
+    div.appendChild(avatar); div.appendChild(bubble);
+    chatArea.appendChild(div);
+    requestAnimationFrame(() => chatArea.scrollTop = chatArea.scrollHeight);
+
+    if (demoMode) {
+      const response = generateDemoResponse(text);
+      await new Promise(r => setTimeout(r, Math.random() * 300 + 200));
+      bubble.innerHTML = '';
+      const contentDiv = document.createElement('div');
+      bubble.appendChild(contentDiv);
+
+      const words = response.split(' ');
+      let fullResponse = '';
+      for (let i = 0; i < words.length; i++) {
+        fullResponse += (i === 0 ? '' : ' ') + words[i];
+        contentDiv.innerHTML = formatMarkdown(fullResponse + '█');
+        requestAnimationFrame(() => chatArea.scrollTop = chatArea.scrollHeight);
+        await new Promise(r => setTimeout(r, Math.max(8, 20 + (Math.random() - 0.5) * 20)));
+      }
+      contentDiv.innerHTML = formatMarkdown(fullResponse);
+
+      conversationHistory.push({ role: 'assistant', content: fullResponse });
+      sendBtn.disabled = false; isProcessing = false;
+      saveCurrentMessages();
+      loadHistory();
+      requestAnimationFrame(() => chatArea.scrollTop = chatArea.scrollHeight);
+      return;
+    }
+
+    const settings = getSettings();
+    let fullResponse = '';
+    const contentDiv = document.createElement('div');
+    let firstToken = true;
+
+    await streamFromAPI(
+      conversationHistory,
+      (token) => {
+        if (firstToken) {
+          bubble.innerHTML = '';
+          bubble.appendChild(contentDiv);
+          firstToken = false;
+        }
+        fullResponse += token;
+        contentDiv.innerHTML = formatMarkdown(fullResponse);
+        requestAnimationFrame(() => chatArea.scrollTop = chatArea.scrollHeight);
+      },
+      () => {
+        conversationHistory.push({ role: 'assistant', content: fullResponse });
+        sendBtn.disabled = false; isProcessing = false;
+        saveCurrentMessages();
+        loadHistory();
+        requestAnimationFrame(() => chatArea.scrollTop = chatArea.scrollHeight);
+      },
+      (error) => {
+        if (firstToken) { bubble.innerHTML = ''; bubble.innerHTML = `<p style="color:var(--pink)">⚠ ${escapeHtml(error)}</p>`; }
+        else { contentDiv.innerHTML += `<p style="color:var(--pink);margin-top:8px">⚠ ${escapeHtml(error)}</p>`; }
+        sendBtn.disabled = false; isProcessing = false;
+        requestAnimationFrame(() => chatArea.scrollTop = chatArea.scrollHeight);
+      }
+    );
+  }
+
+  function quickAsk(text) { userInput.value = text; sendMessage(); }
+
+  function clearChat() {
+    if (isProcessing) return;
+    saveCurrentMessages();
+    currentChatId = null; conversationHistory = [];
+    document.querySelectorAll('.message').forEach(m => m.remove());
+    document.getElementById('welcome').style.display = 'flex';
+    userInput.value = ''; isProcessing = false; sendBtn.disabled = false;
+    document.getElementById('chatArea').scrollTop = 0;
+    loadHistory();
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  }
+
+  userInput.addEventListener('input', () => { userInput.style.height = 'auto'; userInput.style.height = Math.min(userInput.scrollHeight, 120) + 'px'; });
+
+  // ===== TOAST =====
+  let toastTimer;
+  function showToast(msg, isError = false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast' + (isError ? ' error' : '');
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // ===== GRIDS =====
+  const authGrid = document.getElementById('authGrid');
+  for (let i = 0; i < 24; i++) { const span = document.createElement('span'); if (Math.random() > 0.6) span.classList.add('active'); authGrid.appendChild(span); }
+
+  const grid = document.getElementById('pixelGrid');
+  for (let i = 0; i < 64; i++) { const span = document.createElement('span'); if (Math.random() > 0.55) span.classList.add('active'); span.style.animationDelay = `${Math.random() * 4}s`; grid.appendChild(span); }
+
+  // ===== INIT =====
+  loadSettings();
+  updateStatusUI();
+</script>
+</body>
+</html>
